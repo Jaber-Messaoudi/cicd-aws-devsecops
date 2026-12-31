@@ -1,0 +1,20 @@
+[Unit]
+Description=Minikube cluster
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=true
+User=minikube
+# Calico enforces NetworkPolicy. --ports exposes the NodePort on the EC2 interface.
+ExecStart=/usr/local/bin/minikube start --driver=docker --cni=calico \
+  --kubernetes-version={{ kubernetes_version }} \
+  --memory={{ minikube_memory }} --cpus={{ minikube_cpus }} \
+  --ports={{ node_port }}:{{ node_port }}
+ExecStop=/usr/local/bin/minikube stop
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

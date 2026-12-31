@@ -1,0 +1,20 @@
+---
+- name: Baseline hardening
+  hosts: all
+  become: true
+  roles: [common]
+
+- name: CI server
+  hosts: ci
+  become: true
+  roles: [jenkins]
+
+- name: SonarQube server
+  hosts: sonar
+  become: true
+  roles: [sonarqube]
+
+- name: Kubernetes server
+  hosts: k8s
+  become: true
+  roles: [minikube]

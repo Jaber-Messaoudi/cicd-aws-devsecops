@@ -1,0 +1,14 @@
+target/
+reports/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+backend.hcl
+ansible/inventory/hosts.yml
+*.pem
+*.key
+id_*
+.env
+.vault_pass

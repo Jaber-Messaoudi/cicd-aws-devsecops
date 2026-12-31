@@ -1,0 +1,18 @@
+# Copy to hosts.yml. SSH goes through AWS SSM: no port 22 open to the internet.
+all:
+  vars:
+    ansible_user: ubuntu
+    ansible_ssh_private_key_file: ~/.ssh/cicd_admin
+    ansible_ssh_common_args: >-
+      -o StrictHostKeyChecking=accept-new
+      -o ProxyCommand="aws ssm start-session --target %h --document-name AWS-StartSSHSession --parameters portNumber=%p"
+  children:
+    ci:
+      hosts:
+        ci: { ansible_host: i-REPLACE_CI }
+    sonar:
+      hosts:
+        sonar: { ansible_host: i-REPLACE_SONAR }
+    k8s:
+      hosts:
+        k8s: { ansible_host: i-REPLACE_K8S }

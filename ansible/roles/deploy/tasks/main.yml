@@ -1,0 +1,45 @@
+---
+- name: Require an immutable image reference
+  ansible.builtin.assert:
+    that: image_ref is defined and '@sha256:' in image_ref
+
+- name: Create manifest directory
+  ansible.builtin.file:
+    path: "{{ ansible_env.HOME | default('/home/deploy') }}/manifests"
+    state: directory
+    mode: "0700"
+
+- name: Render manifests
+  ansible.builtin.template:
+    src: app.yml.j2
+    dest: /home/deploy/manifests/app.yml
+    mode: "0600"
+
+- name: Deploy and verify
+  block:
+    - name: Apply manifests
+      ansible.builtin.command: kubectl apply -f /home/deploy/manifests/app.yml
+      register: applied
+      changed_when: "'created' in applied.stdout or 'configured' in applied.stdout"
+
+    - name: Wait for rollout
+      ansible.builtin.command: kubectl rollout status deployment/{{ app_name }} --timeout=180s
+      changed_when: false
+
+    - name: Smoke test
+      ansible.builtin.uri:
+        url: "http://localhost:{{ node_port }}/"
+        return_content: true
+      register: smoke
+      until: smoke.status == 200
+      retries: 10
+      delay: 3
+  rescue:
+    - name: Roll back to the previous revision
+      ansible.builtin.command: kubectl rollout undo deployment/{{ app_name }}
+      changed_when: true
+      failed_when: false
+
+    - name: Fail the pipeline
+      ansible.builtin.fail:
+        msg: Deployment failed, rollback requested.

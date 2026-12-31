@@ -1,0 +1,5 @@
+---
+app_name: hello-app
+app_namespace: app
+replicas: 5
+node_port: 30080

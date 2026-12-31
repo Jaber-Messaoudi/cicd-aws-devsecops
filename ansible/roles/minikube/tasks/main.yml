@@ -1,0 +1,105 @@
+---
+- name: Require the Jenkins deploy public key
+  ansible.builtin.assert:
+    that: deploy_public_key | length > 0
+    fail_msg: Export DEPLOY_PUBLIC_KEY.
+
+- name: Install Docker
+  ansible.builtin.apt:
+    name: docker.io
+    update_cache: true
+
+- name: Install Minikube
+  ansible.builtin.get_url:
+    url: "https://github.com/kubernetes/minikube/releases/download/{{ minikube_version }}/minikube-linux-amd64"
+    checksum: "sha256:https://github.com/kubernetes/minikube/releases/download/{{ minikube_version }}/minikube-linux-amd64.sha256"
+    dest: /usr/local/bin/minikube
+    mode: "0755"
+
+- name: Install kubectl
+  ansible.builtin.get_url:
+    url: "https://dl.k8s.io/release/{{ kubernetes_version }}/bin/linux/amd64/kubectl"
+    checksum: "sha256:https://dl.k8s.io/release/{{ kubernetes_version }}/bin/linux/amd64/kubectl.sha256"
+    dest: /usr/local/bin/kubectl
+    mode: "0755"
+
+- name: Create cluster owner
+  ansible.builtin.user:
+    name: minikube
+    groups: docker
+    append: true
+    shell: /usr/sbin/nologin
+
+- name: Create restricted deploy user
+  ansible.builtin.user:
+    name: deploy
+    shell: /bin/bash
+
+- name: Authorize the Jenkins key
+  ansible.posix.authorized_key:
+    user: deploy
+    key: "{{ deploy_public_key }}"
+    key_options: "no-port-forwarding,no-agent-forwarding,no-X11-forwarding"
+    exclusive: true
+
+- name: Install Minikube service
+  ansible.builtin.template:
+    src: minikube.service.j2
+    dest: /etc/systemd/system/minikube.service
+    mode: "0644"
+
+- name: Start the cluster
+  ansible.builtin.systemd_service:
+    name: minikube
+    daemon_reload: true
+    enabled: true
+    state: started
+
+- name: Render namespace and RBAC
+  ansible.builtin.template:
+    src: rbac.yml.j2
+    dest: /home/minikube/rbac.yml
+    owner: minikube
+    mode: "0600"
+
+- name: Apply namespace and RBAC
+  ansible.builtin.command: kubectl apply -f /home/minikube/rbac.yml
+  become_user: minikube
+  register: rbac
+  changed_when: "'created' in rbac.stdout or 'configured' in rbac.stdout"
+
+- name: Read deployer token
+  ansible.builtin.command: >-
+    kubectl -n {{ app_namespace }} get secret deployer-token -o jsonpath={.data}
+  become_user: minikube
+  register: token_secret
+  until: "'token' in token_secret.stdout"
+  retries: 10
+  delay: 3
+  changed_when: false
+  no_log: true
+
+- name: Read cluster IP
+  ansible.builtin.command: minikube ip
+  become_user: minikube
+  register: cluster_ip
+  changed_when: false
+
+- name: Create kubeconfig directory
+  ansible.builtin.file:
+    path: /home/deploy/.kube
+    state: directory
+    owner: deploy
+    group: deploy
+    mode: "0700"
+
+- name: Write namespace-scoped kubeconfig
+  ansible.builtin.template:
+    src: kubeconfig.j2
+    dest: /home/deploy/.kube/config
+    owner: deploy
+    group: deploy
+    mode: "0600"
+  vars:
+    secret_data: "{{ token_secret.stdout | from_json }}"
+  no_log: true

@@ -1,0 +1,36 @@
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Production: pin actions by commit SHA (Dependabot keeps them current).
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: mvn -B -ntp verify
+      - uses: hashicorp/setup-terraform@v3
+      - run: |
+          terraform -chdir=terraform fmt -check
+          terraform -chdir=terraform init -backend=false
+          terraform -chdir=terraform validate
+      - run: |
+          pipx install ansible-core
+          ansible-galaxy collection install ansible.posix
+          cd ansible
+          ansible-playbook --syntax-check -i localhost, site.yml deploy.yml
+      - run: docker build -t app:ci .

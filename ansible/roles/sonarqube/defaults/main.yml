@@ -1,0 +1,4 @@
+---
+sonarqube_image: sonarqube:26.12.0.136340-community
+postgres_image: postgres:17-alpine
+sonar_db_password: "{{ lookup('env', 'SONAR_DB_PASSWORD') }}"

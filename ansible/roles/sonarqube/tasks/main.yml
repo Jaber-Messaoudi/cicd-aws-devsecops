@@ -1,0 +1,50 @@
+---
+- name: Require a database password
+  ansible.builtin.assert:
+    that: sonar_db_password | length >= 16
+    fail_msg: Export SONAR_DB_PASSWORD (16 characters minimum).
+
+- name: Install Docker and Compose
+  ansible.builtin.apt:
+    name: [docker.io, docker-compose-v2]
+    update_cache: true
+
+- name: Set kernel limits required by Elasticsearch
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/99-sonarqube.conf
+    mode: "0644"
+    content: |
+      vm.max_map_count=524288
+      fs.file-max=131072
+  register: sonar_sysctl
+
+- name: Apply kernel limits
+  ansible.builtin.command: sysctl --system
+  when: sonar_sysctl.changed
+  changed_when: true
+
+- name: Create application directory
+  ansible.builtin.file:
+    path: /opt/sonarqube
+    state: directory
+    mode: "0700"
+
+- name: Write secrets file
+  ansible.builtin.copy:
+    dest: /opt/sonarqube/.env
+    mode: "0600"
+    content: "DB_PASSWORD='{{ sonar_db_password }}'\n"
+  no_log: true
+
+- name: Write Compose file
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: /opt/sonarqube/compose.yml
+    mode: "0600"
+
+- name: Start SonarQube
+  ansible.builtin.command:
+    cmd: docker compose up -d
+    chdir: /opt/sonarqube
+  register: compose_up
+  changed_when: "'Started' in compose_up.stderr"
