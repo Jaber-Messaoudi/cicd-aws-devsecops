@@ -1,7 +1,7 @@
 ---
 - name: Install base packages
   ansible.builtin.apt:
-    name: [ca-certificates, curl, gnupg, unattended-upgrades, fail2ban]
+    name: [ca-certificates, curl, gnupg, unattended-upgrades, fail2ban, acl]
     update_cache: true
 
 - name: Enable automatic security updates

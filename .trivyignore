@@ -1,0 +1,7 @@
+# Accepted risks (lab architecture). Review before production; see README.
+# Unrestricted egress: package repositories, registries, SSM.
+AVD-AWS-0104
+AWS-0104
+# Public IP on instances: no NAT gateway in this design, ingress is restricted.
+AVD-AWS-0009
+AWS-0009
