@@ -23,7 +23,7 @@ jobs:
           java-version: "21"
           cache: maven
       - run: mvn -B -ntp verify
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
       - run: |
           terraform -chdir=terraform fmt -check
           terraform -chdir=terraform init -backend=false
